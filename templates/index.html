@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 일정 관리</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📅 AI 일정 관리</h1>
+      <p>LangChain + RAG + Agent</p>
+    </header>
+
+    <div class="main">
+      <div class="chat-section">
+        <div class="chat-box" id="chatBox">
+          <div class="message ai">
+            안녕하세요! 일정 관리 AI 비서입니다.<br>
+            일정 추가, 조회, 삭제, 검색을 도와드립니다.
+          </div>
+        </div>
+        <div class="input-area">
+          <input
+            type="text"
+            id="userInput"
+            placeholder="예: 내일 오후 2시 팀 미팅 추가해줘"
+            autocomplete="off"
+          />
+          <button onclick="sendMessage()">전송</button>
+        </div>
+        <div class="quick-buttons">
+          <button onclick="quickSend('전체 일정 알려줘')">전체 일정</button>
+          <button onclick="quickSend('오늘 일정 있어?')">오늘 일정</button>
+          <button onclick="quickSend('이번 주 일정 알려줘')">이번 주</button>
+        </div>
+      </div>
+
+      <div class="sidebar">
+        <h2>저장된 일정</h2>
+        <div id="scheduleList">불러오는 중...</div>
+        <button class="refresh-btn" onclick="loadSchedules()">새로고침</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function sendMessage() {
+      const input = document.getElementById('userInput');
+      const message = input.value.trim();
+      if (!message) return;
+
+      addMessage(message, 'user');
+      input.value = '';
+      addMessage('...', 'ai loading');
+
+      try {
+        const res = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message })
+        });
+        const data = await res.json();
+        removeLoading();
+        addMessage(data.reply, 'ai');
+        loadSchedules();
+      } catch (e) {
+        removeLoading();
+        addMessage('오류가 발생했습니다.', 'ai');
+      }
+    }
+
+    function quickSend(text) {
+      document.getElementById('userInput').value = text;
+      sendMessage();
+    }
+
+    function addMessage(text, type) {
+      const box = document.getElementById('chatBox');
+      const div = document.createElement('div');
+      div.className = `message ${type}`;
+      div.innerHTML = text.replace(/\n/g, '<br>');
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function removeLoading() {
+      const loading = document.querySelector('.loading');
+      if (loading) loading.remove();
+    }
+
+    async function loadSchedules() {
+      const res = await fetch('/schedules');
+      const data = await res.json();
+      const list = document.getElementById('scheduleList');
+      if (data.schedules.length === 0) {
+        list.innerHTML = '<p class="empty">저장된 일정이 없습니다.</p>';
+        return;
+      }
+      list.innerHTML = data.schedules.map((s, i) =>
+        `<div class="schedule-item">
+          <span class="num">${i + 1}</span>
+          <span class="content">${s.content}</span>
+          <span class="date">${s.created_at}</span>
+        </div>`
+      ).join('');
+    }
+
+    document.getElementById('userInput').addEventListener('keypress', e => {
+      if (e.key === 'Enter') sendMessage();
+    });
+
+    loadSchedules();
+  </script>
+</body>
+</html>
